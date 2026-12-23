@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-A lightweight macOS menu bar app for checking your local [`ccusage`](https://github.com/ryoppippi/ccusage) usage at a glance. Usage history is processed locally and never sent to an external server. To keep costs current, `ccusage` fetches LiteLLM's pricing data online.
+A lightweight macOS menu bar app for checking your local [`ccusage`](https://github.com/ryoppippi/ccusage) usage at a glance. Usage history is processed locally and never sent to an external server. To keep costs current, `ccusage` fetches LiteLLM's pricing data online, and the app downloads the same LiteLLM pricing data to estimate Devin costs.
 
 <p align="center">
   <img src="docs/ccusage-menu-en.png" width="320" alt="CCUsageMenu showing daily cost, a seven-day chart, token breakdowns, and model usage">
@@ -16,7 +16,8 @@ A lightweight macOS menu bar app for checking your local [`ccusage`](https://git
 - Monthly calendar for reviewing historical usage
 - Optional cost, token count, or icon-only menu bar display
 - Configurable language, aggregation time zone (JST or UTC), and refresh interval
-- Claude and Codex service indicators
+- Claude and Codex service indicators; click a service to show only its usage
+- Devin CLI local sessions, read directly from `~/.local/share/devin/cli/sessions.db` (see [Devin usage](#devin-usage))
 - Japanese and English interfaces
 
 ## Requirements
@@ -25,6 +26,14 @@ A lightweight macOS menu bar app for checking your local [`ccusage`](https://git
 - The [`ccusage`](https://github.com/ryoppippi/ccusage) command
 
 Development additionally requires Xcode 16 or later and Swift 6.
+
+## Devin Usage
+
+`ccusage` does not support Devin, so the app reads Devin CLI's local database (`$XDG_DATA_HOME/devin/cli/sessions.db`, defaulting to `~/.local/share/devin/cli/sessions.db`) in read-only mode and merges it into the daily totals. Devin Cloud sessions are not included.
+
+- Costs are pay-as-you-go estimates using LiteLLM token prices, not your actual Devin plan or ACU charges.
+- Models missing from LiteLLM (such as `swe-2-1-max`) are counted as $0 and shown as `-` in the per-model cost.
+- Messages that Devin copies when compacting or forking a conversation are counted once, on the day they were generated.
 
 ## Installation
 

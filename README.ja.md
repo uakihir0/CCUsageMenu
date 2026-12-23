@@ -3,7 +3,7 @@
 [English](README.md)
 
 `ccusage` の利用状況を、Mac のメニューバーからすぐ確認できる軽量アプリです。
-利用履歴はローカルで処理し、外部サーバーへ送信しません。料金を最新に保つため、`ccusage` が LiteLLM の料金表をオンラインで取得します。
+利用履歴はローカルで処理し、外部サーバーへ送信しません。料金を最新に保つため、`ccusage` が LiteLLM の料金表をオンラインで取得します。Devin のコスト概算のため、アプリ自身も同じ LiteLLM の料金表を取得します。
 
 <p align="center">
   <img src="docs/ccusage-menu.png" width="320" alt="当日のコスト、7日間のグラフ、トークン内訳、モデル別利用状況を表示する CCUsageMenu">
@@ -17,7 +17,8 @@
 - 月間カレンダーから過去の利用状況を確認
 - メニューバーに今日のコスト、トークン数、またはアイコンのみを表示
 - 日本語／英語表示、集計タイムゾーン（JST／UTC）、更新間隔の設定
-- Claude・Codex の利用サービス表示
+- Claude・Codex の利用サービス表示（クリックでそのサービスのみ表示）
+- Devin CLI のローカルセッションを `~/.local/share/devin/cli/sessions.db` から直接集計（[Devin の利用状況](#devin-の利用状況)を参照）
 
 ## 必要環境
 
@@ -25,6 +26,14 @@
 - [`ccusage`](https://github.com/ryoppippi/ccusage) コマンド
 
 開発する場合は、追加で Xcode 16 以降と Swift 6 が必要です。
+
+## Devin の利用状況
+
+`ccusage` は Devin に対応していないため、アプリが Devin CLI のローカル DB（`$XDG_DATA_HOME/devin/cli/sessions.db`、既定は `~/.local/share/devin/cli/sessions.db`）を読み取り専用で開き、日別の集計に合算します。Devin Cloud のセッションは含みません。
+
+- コストは LiteLLM のトークン単価による従量課金の概算で、実際の Devin のプランや ACU の請求額ではありません。
+- LiteLLM の料金表にないモデル（`swe-2-1-max` など）は $0 として集計し、モデル別の金額欄は `-` と表示します。
+- 会話の圧縮やフォークで Devin がコピーしたメッセージは、生成された日に 1 回だけ数えます。
 
 ## インストール
 
