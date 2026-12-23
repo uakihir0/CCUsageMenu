@@ -14,7 +14,7 @@ final class MonthlyUsageViewModel: ObservableObject {
     private var loadGeneration = 0
 
     init(
-        client: any UsageLoading = CCUsageClient(),
+        client: any UsageLoading = CombinedUsageClient(),
         aggregationTimeZone: AggregationTimeZone = .jst,
         now: Date = Date()
     ) {

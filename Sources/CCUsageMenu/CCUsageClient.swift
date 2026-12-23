@@ -48,6 +48,7 @@ struct CCUsageClient: UsageLoading {
 
             do {
                 return try JSONDecoder().decode(UsageReport.self, from: outputData)
+                    .markingUnpricedModels()
             } catch {
                 throw CCUsageError.invalidOutput(error.localizedDescription)
             }

@@ -12,7 +12,7 @@ final class UsageViewModel: ObservableObject {
     private var loadGeneration = 0
 
     init(
-        client: any UsageLoading = CCUsageClient(),
+        client: any UsageLoading = CombinedUsageClient(),
         snapshot: UsageSnapshot? = nil,
         lastUpdated: Date? = nil,
         aggregationTimeZone: AggregationTimeZone = .jst
