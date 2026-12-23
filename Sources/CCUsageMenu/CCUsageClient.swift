@@ -20,6 +20,7 @@ struct CCUsageClient: UsageLoading {
                 "--until", DateFormatters.periodString(from: end, timeZone: timeZone),
                 "--timezone", Self.commandIdentifier(for: timeZone),
                 "--no-offline",
+                "--by-agent",
                 "--no-color"
             ]
             process.standardOutput = standardOutput

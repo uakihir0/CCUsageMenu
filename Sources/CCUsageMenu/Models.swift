@@ -12,6 +12,30 @@ struct UsageTotals: Decodable, Sendable {
     let cacheReadTokens: Int64
     let totalTokens: Int64
     let totalCost: Double
+    var unpricedModels: [String] = []
+}
+
+extension UsageTotals {
+    private enum CodingKeys: String, CodingKey {
+        case inputTokens
+        case outputTokens
+        case cacheCreationTokens
+        case cacheReadTokens
+        case totalTokens
+        case totalCost
+        case unpricedModels
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        inputTokens = try container.decode(Int64.self, forKey: .inputTokens)
+        outputTokens = try container.decode(Int64.self, forKey: .outputTokens)
+        cacheCreationTokens = try container.decode(Int64.self, forKey: .cacheCreationTokens)
+        cacheReadTokens = try container.decode(Int64.self, forKey: .cacheReadTokens)
+        totalTokens = try container.decode(Int64.self, forKey: .totalTokens)
+        totalCost = try container.decode(Double.self, forKey: .totalCost)
+        unpricedModels = try container.decodeIfPresent([String].self, forKey: .unpricedModels) ?? []
+    }
 }
 
 struct DailyUsage: Decodable, Identifiable, Sendable {
@@ -25,8 +49,31 @@ struct DailyUsage: Decodable, Identifiable, Sendable {
     let modelsUsed: [String]
     let modelBreakdowns: [ModelBreakdown]
     let metadata: UsageMetadata?
+    /// Per-service rows from `ccusage --by-agent` (JSON key `agents`).
+    var agentBreakdowns: [AgentUsage] = []
 
     var id: String { period }
+
+    /// Returns this day narrowed to a single service, or itself when `agent` is nil.
+    func filtered(to agent: String?) -> DailyUsage {
+        guard let agent else { return self }
+        guard let usage = agentBreakdowns.first(where: { $0.agent == agent }) else {
+            return .empty(period: period)
+        }
+        return DailyUsage(
+            period: period,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            cacheCreationTokens: usage.cacheCreationTokens,
+            cacheReadTokens: usage.cacheReadTokens,
+            totalTokens: usage.totalTokens,
+            totalCost: usage.totalCost,
+            modelsUsed: usage.modelsUsed,
+            modelBreakdowns: usage.modelBreakdowns,
+            metadata: UsageMetadata(agents: [agent]),
+            agentBreakdowns: [usage]
+        )
+    }
 
     static func empty(period: String) -> DailyUsage {
         DailyUsage(
@@ -44,6 +91,64 @@ struct DailyUsage: Decodable, Identifiable, Sendable {
     }
 }
 
+extension DailyUsage {
+    private enum CodingKeys: String, CodingKey {
+        case period
+        case inputTokens
+        case outputTokens
+        case cacheCreationTokens
+        case cacheReadTokens
+        case totalTokens
+        case totalCost
+        case modelsUsed
+        case modelBreakdowns
+        case metadata
+        case agentBreakdowns = "agents"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        period = try container.decode(String.self, forKey: .period)
+        inputTokens = try container.decode(Int64.self, forKey: .inputTokens)
+        outputTokens = try container.decode(Int64.self, forKey: .outputTokens)
+        cacheCreationTokens = try container.decode(Int64.self, forKey: .cacheCreationTokens)
+        cacheReadTokens = try container.decode(Int64.self, forKey: .cacheReadTokens)
+        totalTokens = try container.decode(Int64.self, forKey: .totalTokens)
+        totalCost = try container.decode(Double.self, forKey: .totalCost)
+        modelsUsed = try container.decode([String].self, forKey: .modelsUsed)
+        modelBreakdowns = try container.decode([ModelBreakdown].self, forKey: .modelBreakdowns)
+        metadata = try container.decodeIfPresent(UsageMetadata.self, forKey: .metadata)
+        agentBreakdowns = try container.decodeIfPresent([AgentUsage].self, forKey: .agentBreakdowns) ?? []
+    }
+}
+
+/// Usage of a single service (Claude, Codex, Devin, ...) within a day.
+struct AgentUsage: Decodable, Sendable {
+    let agent: String
+    let inputTokens: Int64
+    let outputTokens: Int64
+    let cacheCreationTokens: Int64
+    let cacheReadTokens: Int64
+    let totalTokens: Int64
+    let totalCost: Double
+    let modelsUsed: [String]
+    let modelBreakdowns: [ModelBreakdown]
+
+    func replacingModelBreakdowns(_ breakdowns: [ModelBreakdown]) -> AgentUsage {
+        AgentUsage(
+            agent: agent,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            cacheCreationTokens: cacheCreationTokens,
+            cacheReadTokens: cacheReadTokens,
+            totalTokens: totalTokens,
+            totalCost: totalCost,
+            modelsUsed: modelsUsed,
+            modelBreakdowns: breakdowns
+        )
+    }
+}
+
 struct ModelBreakdown: Decodable, Identifiable, Sendable {
     let modelName: String
     let inputTokens: Int64
@@ -51,10 +156,33 @@ struct ModelBreakdown: Decodable, Identifiable, Sendable {
     let cacheCreationTokens: Int64
     let cacheReadTokens: Int64
     let cost: Double
+    /// True when no LiteLLM price was found, so `cost` is a placeholder zero.
+    var isUnpriced: Bool = false
 
     var id: String { modelName }
     var totalTokens: Int64 {
         inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
+    }
+}
+
+extension ModelBreakdown {
+    private enum CodingKeys: String, CodingKey {
+        case modelName
+        case inputTokens
+        case outputTokens
+        case cacheCreationTokens
+        case cacheReadTokens
+        case cost
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        modelName = try container.decode(String.self, forKey: .modelName)
+        inputTokens = try container.decode(Int64.self, forKey: .inputTokens)
+        outputTokens = try container.decode(Int64.self, forKey: .outputTokens)
+        cacheCreationTokens = try container.decode(Int64.self, forKey: .cacheCreationTokens)
+        cacheReadTokens = try container.decode(Int64.self, forKey: .cacheReadTokens)
+        cost = try container.decode(Double.self, forKey: .cost)
     }
 }
 

@@ -5,6 +5,7 @@ struct MonthlyCalendarView: View {
     @ObservedObject var settings: AppSettings
     @State private var metric: MonthMetric = .cost
     @State private var selectedPeriod: String?
+    @State private var selectedAgent: String?
 
     private var language: AppLanguage { settings.language }
     private let columns = Array(
@@ -27,7 +28,7 @@ struct MonthlyCalendarView: View {
                 if let selectedDay {
                     Divider()
                         .padding(.vertical, 4)
-                    DailyUsageDetails(day: selectedDay, language: language)
+                    DailyUsageDetails(day: selectedDay, language: language, selectedAgent: $selectedAgent)
                 }
             }
             .padding(12)
@@ -79,9 +80,22 @@ struct MonthlyCalendarView: View {
     private var summary: some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(summaryTitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text(summaryTitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if selectedAgent != nil {
+                        Button {
+                            selectedAgent = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .help(language.text("すべてのサービスを表示", "Show all services"))
+                    }
+                }
                 Text(summaryPrimaryValue)
                     .font(.title3.weight(.semibold).monospacedDigit())
             }
@@ -138,7 +152,10 @@ struct MonthlyCalendarView: View {
             from: date,
             timeZone: viewModel.calendar.timeZone
         )
+        // With a service filter, leave days without that service blank like days without usage.
         let usage = usage(for: key)
+            .map { $0.filtered(to: selectedAgent) }
+            .flatMap { selectedAgent == nil || $0.totalTokens > 0 ? $0 : nil }
         let isSelected = selectedPeriod == key
 
         return Button {
@@ -167,25 +184,28 @@ struct MonthlyCalendarView: View {
     }
 
     private var summaryTitle: String {
+        let agentSuffix = selectedAgent.map { " · \($0.capitalized)" } ?? ""
         guard let selectedPeriod,
               let date = DateFormatters.date(
                 fromPeriod: selectedPeriod,
                 timeZone: viewModel.calendar.timeZone
               ) else {
-            return language.text("月合計", "Month total")
+            return language.text("月合計", "Month total") + agentSuffix
         }
-        return selectedDayLabel(date)
+        return selectedDayLabel(date) + agentSuffix
     }
 
     private var summaryPrimaryValue: String {
         guard let selectedDay else {
+            let days = viewModel.days.map { $0.filtered(to: selectedAgent) }
             return metric == .cost
-                ? UsageFormatters.cost(viewModel.totalCost)
-                : UsageFormatters.compactTokens(viewModel.totalTokens)
+                ? UsageFormatters.cost(days.reduce(0) { $0 + $1.totalCost })
+                : UsageFormatters.compactTokens(days.reduce(0) { $0 + $1.totalTokens })
         }
+        let day = selectedDay.filtered(to: selectedAgent)
         return metric == .cost
-            ? UsageFormatters.cost(selectedDay.totalCost)
-            : UsageFormatters.compactTokens(selectedDay.totalTokens)
+            ? UsageFormatters.cost(day.totalCost)
+            : UsageFormatters.compactTokens(day.totalTokens)
     }
 
     private var selectedDay: DailyUsage? {

@@ -60,6 +60,23 @@ enum SampleUsageData {
             let claudeCost = value.cost - codexCost
             let totalTokens = value.input + value.output + value.cacheCreation + value.cacheRead
 
+            let codexModel = ModelBreakdown(
+                modelName: "openai.gpt-5.6-sol",
+                inputTokens: Int64(Double(value.input) * 0.62),
+                outputTokens: Int64(Double(value.output) * 0.58),
+                cacheCreationTokens: Int64(Double(value.cacheCreation) * 0.6),
+                cacheReadTokens: Int64(Double(value.cacheRead) * 0.65),
+                cost: codexCost
+            )
+            let claudeModel = ModelBreakdown(
+                modelName: "claude-opus-4-1",
+                inputTokens: Int64(Double(value.input) * 0.38),
+                outputTokens: Int64(Double(value.output) * 0.42),
+                cacheCreationTokens: Int64(Double(value.cacheCreation) * 0.4),
+                cacheReadTokens: Int64(Double(value.cacheRead) * 0.35),
+                cost: claudeCost
+            )
+
             return DailyUsage(
                 period: DateFormatters.periodString(
                     from: date,
@@ -71,26 +88,13 @@ enum SampleUsageData {
                 cacheReadTokens: value.cacheRead,
                 totalTokens: totalTokens,
                 totalCost: value.cost,
-                modelsUsed: ["openai.gpt-5.6-sol", "claude-opus-4-1"],
-                modelBreakdowns: [
-                    ModelBreakdown(
-                        modelName: "openai.gpt-5.6-sol",
-                        inputTokens: Int64(Double(value.input) * 0.62),
-                        outputTokens: Int64(Double(value.output) * 0.58),
-                        cacheCreationTokens: Int64(Double(value.cacheCreation) * 0.6),
-                        cacheReadTokens: Int64(Double(value.cacheRead) * 0.65),
-                        cost: codexCost
-                    ),
-                    ModelBreakdown(
-                        modelName: "claude-opus-4-1",
-                        inputTokens: Int64(Double(value.input) * 0.38),
-                        outputTokens: Int64(Double(value.output) * 0.42),
-                        cacheCreationTokens: Int64(Double(value.cacheCreation) * 0.4),
-                        cacheReadTokens: Int64(Double(value.cacheRead) * 0.35),
-                        cost: claudeCost
-                    )
-                ],
-                metadata: UsageMetadata(agents: ["claude", "codex"])
+                modelsUsed: [codexModel.modelName, claudeModel.modelName],
+                modelBreakdowns: [codexModel, claudeModel],
+                metadata: UsageMetadata(agents: ["claude", "codex"]),
+                agentBreakdowns: [
+                    agentUsage("claude", model: claudeModel),
+                    agentUsage("codex", model: codexModel)
+                ]
             )
         }
 
@@ -104,6 +108,20 @@ enum SampleUsageData {
                 totalTokens: days.reduce(0) { $0 + $1.totalTokens },
                 totalCost: days.reduce(0) { $0 + $1.totalCost }
             )
+        )
+    }
+
+    private static func agentUsage(_ agent: String, model: ModelBreakdown) -> AgentUsage {
+        AgentUsage(
+            agent: agent,
+            inputTokens: model.inputTokens,
+            outputTokens: model.outputTokens,
+            cacheCreationTokens: model.cacheCreationTokens,
+            cacheReadTokens: model.cacheReadTokens,
+            totalTokens: model.totalTokens,
+            totalCost: model.cost,
+            modelsUsed: [model.modelName],
+            modelBreakdowns: [model]
         )
     }
 }

@@ -10,6 +10,7 @@ struct UsagePopoverView: View {
     @State private var selectedPeriod: String?
     @State private var chartSelection: String?
     @State private var page: PopoverPage = .usage
+    @State private var selectedAgent: String?
 
     private var language: AppLanguage { settings.language }
 
@@ -96,9 +97,9 @@ struct UsagePopoverView: View {
 
             if let snapshot = viewModel.snapshot {
                 let selectedDay = selectedUsage(in: snapshot)
-                usageSummary(selectedDay, todayKey: snapshot.todayKey)
-                weeklyChart(snapshot.days, todayKey: snapshot.todayKey)
-                DailyUsageDetails(day: selectedDay, language: language)
+                usageSummary(selectedDay.filtered(to: selectedAgent), todayKey: snapshot.todayKey)
+                weeklyChart(snapshot.days.map { $0.filtered(to: selectedAgent) }, todayKey: snapshot.todayKey)
+                DailyUsageDetails(day: selectedDay, language: language, selectedAgent: $selectedAgent)
             } else if viewModel.isLoading {
                 loadingView
             } else {
@@ -176,11 +177,18 @@ struct UsagePopoverView: View {
 
     private func usageSummary(_ day: DailyUsage, todayKey: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(
-                day.period == todayKey
-                    ? language.text("今日", "Today")
-                    : selectedDayLabel(day.period)
-            )
+            HStack(spacing: 6) {
+                sectionTitle(
+                    day.period == todayKey
+                        ? language.text("今日", "Today")
+                        : selectedDayLabel(day.period)
+                )
+                if let selectedAgent {
+                    Text("· \(selectedAgent.capitalized)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(UsageFormatters.cost(day.totalCost))
@@ -278,6 +286,7 @@ struct UsagePopoverView: View {
             .frame(height: 154)
             .animation(.easeInOut(duration: 0.18), value: chartMetric)
             .animation(.easeInOut(duration: 0.18), value: selectedPeriod)
+            .animation(.easeInOut(duration: 0.18), value: selectedAgent)
         }
     }
 
